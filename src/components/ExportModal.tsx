@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { saveTextFile } from '../platform'
 import { exportFileName, serializeWorkspace } from '../storage'
+import { buildLayoutUrl, buildWorkspaceUrl } from '../urlParams'
 import type { WorkspaceData } from '../types'
 
 interface ExportModalProps {
@@ -10,21 +11,37 @@ interface ExportModalProps {
   onNotice?: (message: string) => void
 }
 
-type Tab = 'file' | 'text'
+type Tab = 'file' | 'text' | 'link'
+type LinkMode = 'layout' | 'full'
 
 export function ExportModal({ isOpen, workspace, onClose, onNotice }: ExportModalProps) {
   const [activeTab, setActiveTab] = useState<Tab>('file')
+  const [linkMode, setLinkMode] = useState<LinkMode>('layout')
   const [copied, setCopied] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   const jsonString = useMemo(() => serializeWorkspace(workspace), [workspace])
   const byteSize = useMemo(() => new Blob([jsonString]).size, [jsonString])
   const formattedSize = byteSize < 1024 ? `${byteSize} B` : `${(byteSize / 1024).toFixed(1)} KB`
+  const shareLink = useMemo(
+    () =>
+      isOpen && activeTab === 'link'
+        ? linkMode === 'layout'
+          ? buildLayoutUrl(workspace)
+          : buildWorkspaceUrl(workspace)
+        : '',
+    [activeTab, isOpen, linkMode, workspace],
+  )
 
   const closeModal = useCallback(() => {
     setCopied(false)
     onClose()
   }, [onClose])
+
+  const switchTab = useCallback((tab: Tab) => {
+    setActiveTab(tab)
+    setCopied(false)
+  }, [])
 
   // Close on Escape key
   useEffect(() => {
@@ -38,13 +55,13 @@ export function ExportModal({ isOpen, workspace, onClose, onNotice }: ExportModa
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isOpen, closeModal])
 
-  // Select all or focus textarea when switching to text tab
+  // Focus the read-only textarea when switching to a copyable tab.
   useEffect(() => {
-    if (isOpen && activeTab === 'text') {
+    if (isOpen && (activeTab === 'text' || activeTab === 'link')) {
       textareaRef.current?.focus()
       textareaRef.current?.select()
     }
-  }, [isOpen, activeTab])
+  }, [isOpen, activeTab, linkMode])
 
   if (!isOpen) return null
 
@@ -59,26 +76,29 @@ export function ExportModal({ isOpen, workspace, onClose, onNotice }: ExportModa
     }
   }
 
-  const handleCopy = async () => {
+  const copyText = async (text: string, message: string) => {
     try {
       if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(jsonString)
+        await navigator.clipboard.writeText(text)
       } else {
         textareaRef.current?.select()
         document.execCommand('copy')
       }
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
-      onNotice?.('Workspace JSON copied to clipboard.')
+      onNotice?.(message)
     } catch {
-      // Fallback
+      // Fallback for browsers without clipboard permissions.
       textareaRef.current?.select()
       document.execCommand('copy')
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
-      onNotice?.('Workspace JSON copied to clipboard.')
+      onNotice?.(message)
     }
   }
+
+  const handleCopy = () => void copyText(jsonString, 'Workspace JSON copied to clipboard.')
+  const handleCopyLink = () => void copyText(shareLink, 'Share link copied to clipboard.')
 
   return (
     <div
@@ -114,7 +134,7 @@ export function ExportModal({ isOpen, workspace, onClose, onNotice }: ExportModa
             role="tab"
             aria-selected={activeTab === 'file'}
             className={`modal-tab ${activeTab === 'file' ? 'active' : ''}`}
-            onClick={() => setActiveTab('file')}
+            onClick={() => switchTab('file')}
           >
             JSON File
           </button>
@@ -123,14 +143,23 @@ export function ExportModal({ isOpen, workspace, onClose, onNotice }: ExportModa
             role="tab"
             aria-selected={activeTab === 'text'}
             className={`modal-tab ${activeTab === 'text' ? 'active' : ''}`}
-            onClick={() => setActiveTab('text')}
+            onClick={() => switchTab('text')}
           >
             Copy Text
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'link'}
+            className={`modal-tab ${activeTab === 'link' ? 'active' : ''}`}
+            onClick={() => switchTab('link')}
+          >
+            Share Link
           </button>
         </div>
 
         <div className="modal-body">
-          {activeTab === 'file' ? (
+          {activeTab === 'file' && (
             <div className="export-file-pane">
               <div className="export-file-icon" aria-hidden="true">
                 💾
@@ -146,7 +175,9 @@ export function ExportModal({ isOpen, workspace, onClose, onNotice }: ExportModa
                 <span className="export-meta-item">{formattedSize}</span>
               </div>
             </div>
-          ) : (
+          )}
+
+          {activeTab === 'text' && (
             <div className="export-copy-pane">
               <div className="export-copy-header">
                 <span className="panel-hint">Workspace JSON payload ({formattedSize}):</span>
@@ -176,6 +207,73 @@ export function ExportModal({ isOpen, workspace, onClose, onNotice }: ExportModa
               </div>
             </div>
           )}
+
+          {activeTab === 'link' && (
+            <div className="export-copy-pane">
+              <div className="export-copy-header">
+                <span className="panel-hint">
+                  {linkMode === 'layout' ? 'Grid layout link:' : 'Full workspace link:'}
+                </span>
+                <span className="panel-hint">{shareLink.length.toLocaleString()} chars</span>
+              </div>
+
+              <div className="link-mode-tabs">
+                <button
+                  type="button"
+                  className={`link-mode-button ${linkMode === 'layout' ? 'active' : ''}`}
+                  aria-pressed={linkMode === 'layout'}
+                  onClick={() => {
+                    setLinkMode('layout')
+                    setCopied(false)
+                  }}
+                >
+                  Grid layout
+                </button>
+                <button
+                  type="button"
+                  className={`link-mode-button ${linkMode === 'full' ? 'active' : ''}`}
+                  aria-pressed={linkMode === 'full'}
+                  onClick={() => {
+                    setLinkMode('full')
+                    setCopied(false)
+                  }}
+                >
+                  Full workspace
+                </button>
+                <span className="panel-hint import-shortcut-hint">
+                  {linkMode === 'layout' ? 'Columns and panel sizes only' : 'Includes panel content'}
+                </span>
+              </div>
+
+              <textarea
+                ref={textareaRef}
+                className="field import-textarea"
+                rows={5}
+                readOnly
+                spellCheck={false}
+                value={shareLink}
+                onClick={(e) => (e.target as HTMLTextAreaElement).select()}
+              />
+
+              <p className="panel-hint">
+                Opening the link applies these settings automatically, then removes the
+                parameters from the address bar.
+              </p>
+              {linkMode === 'full' && (
+                <p className="panel-hint">
+                  Full links include panel content, replace the workspace on this device, and can
+                  be read by anyone who has the link. For large workspaces, host the exported JSON
+                  and use <code>?import=&lt;url&gt;</code> instead.
+                </p>
+              )}
+              {linkMode === 'full' && shareLink.length > 8000 && (
+                <p className="form-error" role="alert">
+                  This link is very long; some apps may truncate it. Prefer a hosted JSON import
+                  link.
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="modal-foot">
@@ -190,13 +288,21 @@ export function ExportModal({ isOpen, workspace, onClose, onNotice }: ExportModa
             >
               Download File
             </button>
-          ) : (
+          ) : activeTab === 'text' ? (
             <button
               type="button"
               className="toolbar-button"
               onClick={handleCopy}
             >
               {copied ? '✓ Copied!' : 'Copy to Clipboard'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="toolbar-button"
+              onClick={handleCopyLink}
+            >
+              {copied ? '✓ Copied!' : 'Copy Link'}
             </button>
           )}
         </div>

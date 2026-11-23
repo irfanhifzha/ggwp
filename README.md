@@ -18,6 +18,7 @@ Shipped as:
   - **PDF** — Displays PDF documents from URLs using the system/browser native viewer without heavy PDF.js bundle bloat.
   - **Bookmarks** — Save links with custom titles and notes; edit or delete inline.
 - **Layout Management** — Add, remove, resize, and reorder panels (touch/mouse drag grip `⠿` or header arrow buttons `←` / `→`).
+- **URL Layout Links** — Apply columns and panel sizes from URL parameters, or auto-import a workspace JSON from a URL. Copy a ready-made layout or full-workspace link from **Export → Share Link**.
 - **Keyboard-first** — Press **Ctrl+A** (outside a text field) to start a leader, then one key for every action: add panels, arrange/size/close, columns, import/export, clear all. Press **?** for the full cheat sheet.
 - **Autosave** — Changes commit to local storage automatically shortly after editing.
 - **JSON Export / Import** — Backup and restore your workspace snapshots across devices with automatic schema sanitization.
@@ -41,6 +42,7 @@ Shipped as:
 | **Save Bookmark** | URL + Title/Note + **Add** | Save web links directly into bookmark panels. |
 | **Delete Panel** | **✕** | Permanently removes the panel from the grid. |
 | **Export Snapshot** | **Export** | Downloads a versioned JSON snapshot (`ggwp-YYYY-MM-DD.json`). |
+| **Share Layout** | **Export → Share Link** | Copies a URL that applies the grid layout or full workspace when opened. |
 | **Import Snapshot** | **Import** | Uploads or pastes a JSON snapshot to restore panels. |
 | **Clear Workspace** | **Clear All** | Resets the workspace after explicit confirmation. |
 
@@ -71,6 +73,27 @@ Inside a text field, **Ctrl+A** keeps its normal select-all behaviour. The **Sho
 - **Portrait & Landscape**: The grid supports 1 to 4 columns on phones. Use **Columns − / +** to toggle between a 1-column reading feed and a 2-column side-by-side comparison view.
 - **Notch & Status Bar**: Safe-area insets (`env(safe-area-inset-top)`) automatically prevent content from colliding with camera punch-holes or system status bars.
 - **Touch Reordering**: In portrait mode, use the **`←`** and **`→`** buttons in each panel header to reorder, or rotate to landscape to use touch drag-and-drop.
+
+### URL Layout & Auto-Import
+
+Settings can be applied automatically when the app loads by adding query parameters to the URL. The parameters are removed from the address bar after they are applied, so a later reload does not overwrite edits made after opening the link.
+
+| Parameter | Example | Effect |
+| :--- | :--- | :--- |
+| `cols` / `columns` / `layout` | `?cols=3` | Set the grid column count (1–6). |
+| `spans` | `?spans=2,1,1` | Set each panel's column span, in panel order. |
+| `rows` | `?rows=2,1,1` | Set each panel's row span, in panel order. |
+| `import` / `settings` | `?import=https://example.com/workspace.json` | Fetch a workspace JSON URL, or decode an inline workspace payload. |
+| `data` / `workspace` | `?data=eyJjb2x1bW5zIjozLCJwYW5lbHMiOltdfQ` | Import encoded or raw workspace JSON. |
+
+Examples:
+
+```text
+https://ggwplab.pages.dev/?cols=3&spans=2,1,1&rows=2,1,1
+https://ggwplab.pages.dev/?import=https://example.com/ggwp-workspace.json
+```
+
+Use **Export → Share Link** to copy a link without building it by hand. The **Grid layout** link is short and only changes columns and panel sizes; the **Full workspace** link also carries panel content and can be read by anyone who has the link. Full-workspace links can become very long, and opening one replaces the local workspace. For large workspaces, host the exported JSON and use `?import=<url>` instead. Remote imports require the host to allow cross-origin requests (CORS).
 
 ---
 
@@ -159,6 +182,7 @@ All notes and links remain on the client machine:
 - No remote analytics, telemetries, or accounts.
 - **Export**: Produces a clean, human-readable JSON snapshot.
 - **Import**: Validates and sanitizes data shape; unknown panel types and invalid links are automatically stripped to protect the user's workspace.
+- **URL imports**: `?import=<url>` fetches a workspace JSON from the URL you specify. `?data=` and full-workspace share links carry workspace content inside the link itself, so only share them with people you trust.
 
 ---
 

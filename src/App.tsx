@@ -15,6 +15,13 @@ import {
   loadWorkspace,
   saveWorkspace,
 } from './storage'
+import {
+  applyUrlLayout,
+  consumeUrlParams,
+  fetchWorkspaceFromUrl,
+  hasUrlLayout,
+  readUrlStartup,
+} from './urlParams'
 import type { Panel, PanelPatch, PanelType, WorkspaceData } from './types'
 
 const APP_VERSION = '0.1.5-local'
@@ -32,8 +39,23 @@ interface FocusRequest {
 }
 
 function App() {
-  const [workspace, setWorkspace] = useState<WorkspaceData>(loadWorkspace)
-  const [notice, setNotice] = useState('')
+  // Read URL overrides once. Layout values are applied immediately; a remote
+  // import is fetched after mount so the app can paint without waiting.
+  const [urlStartup] = useState(readUrlStartup)
+  const [workspace, setWorkspace] = useState<WorkspaceData>(() =>
+    applyUrlLayout(urlStartup.workspace ?? loadWorkspace(), urlStartup),
+  )
+  const [notice, setNotice] = useState(() => {
+    const messages = [...urlStartup.errors]
+    if (urlStartup.workspace) {
+      messages.push(
+        `Imported workspace from URL (${urlStartup.workspace.panels.length} panel(s)).`,
+      )
+    }
+    if (urlStartup.importUrl) messages.push('Importing workspace from URL…')
+    if (hasUrlLayout(urlStartup)) messages.push('Applied grid layout from URL.')
+    return messages.join(' ')
+  })
   const [isImportOpen, setIsImportOpen] = useState(false)
   const [isExportOpen, setIsExportOpen] = useState(false)
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false)
@@ -43,10 +65,48 @@ function App() {
   const [shortcutStatus, setShortcutStatus] = useState('')
   const workspaceRef = useRef(workspace)
   const handledFocusRequest = useRef<FocusRequest | null>(null)
+  const startedRemoteImport = useRef(false)
+  const consumedUrlStartup = useRef(false)
 
   const activePanel =
     workspace.panels.find((panel) => panel.id === activePanelId) ?? workspace.panels[0]
   const resolvedActivePanelId = activePanel?.id ?? ''
+
+  // Inline URL settings have already been applied; persist them before dropping
+  // the parameters so an immediate reload cannot lose the change. Remote
+  // imports are removed only after they succeed.
+  useEffect(() => {
+    if (consumedUrlStartup.current) return
+    consumedUrlStartup.current = true
+    if (urlStartup.consumedKeys.length === 0) return
+
+    if (saveWorkspace(workspace)) consumeUrlParams(urlStartup.consumedKeys)
+  }, [urlStartup, workspace])
+
+  useEffect(() => {
+    if (!urlStartup.importUrl || startedRemoteImport.current) return
+    startedRemoteImport.current = true
+
+    void fetchWorkspaceFromUrl(urlStartup.importUrl).then((result) => {
+      if (!result.workspace) {
+        setNotice(result.error ?? 'Could not import the workspace from the URL.')
+        return
+      }
+
+      const imported = applyUrlLayout(result.workspace, urlStartup)
+      setWorkspace(imported)
+      setActivePanelId(imported.panels[0]?.id ?? '')
+      setNotice(
+        `Imported workspace from URL (${imported.panels.length} panel(s)).` +
+          (hasUrlLayout(urlStartup) ? ' Applied grid layout from URL.' : ''),
+      )
+      // Persist before removing the parameter so a quick reload keeps the import.
+      workspaceRef.current = imported
+      if (saveWorkspace(imported) && urlStartup.importKey) {
+        consumeUrlParams([urlStartup.importKey])
+      }
+    })
+  }, [urlStartup])
 
   useEffect(() => {
     workspaceRef.current = workspace
