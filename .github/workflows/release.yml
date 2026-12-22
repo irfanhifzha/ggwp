@@ -37,24 +37,22 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
 
-      # This job owns the release description. GitHub generates the notes from
-      # the commits since the previous tag; the body text is added above them.
+      # Commit notes come from our own script because GitHub's generated notes
+      # only list merged pull requests, and this repo pushes commits directly.
+      - name: Build release notes
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          PREVIOUS: ${{ steps.meta.outputs.previous }}
+          TARGET: ${{ github.ref_type == 'tag' && github.ref_name || 'HEAD' }}
+          REPO: ${{ github.repository }}
+        run: node .github/release-notes.mjs release-body.md
+
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: ggwp ${{ steps.meta.outputs.tag }}
           draft: true
-          previous_tag: ${{ steps.meta.outputs.previous }}
-          generate_release_notes: true
-          body: |
-            Desktop and Android builds.
-
-            - Windows: NSIS installer (`.exe`)
-            - macOS: universal `.dmg` (Apple Silicon + Intel)
-            - Android: universal release APK (`.apk`) — signed, all ABIs
-
-            Desktop builds are unsigned. Windows shows a SmartScreen prompt; on macOS,
-            right-click the app → Open the first time.
+          body_path: release-body.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
