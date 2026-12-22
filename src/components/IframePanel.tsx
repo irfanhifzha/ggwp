@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { openExternal } from '../platform'
-import type { PanelPatch, PdfPanel as PdfPanelData } from '../types'
+import type { IframePanel as IframePanelData, PanelPatch } from '../types'
 import { normalizeHttpUrl } from '../url'
 
-interface PdfPanelProps {
-  panel: PdfPanelData
+interface IframePanelProps {
+  panel: IframePanelData
   onPatch: (id: string, patch: PanelPatch) => void
 }
 
-export function PdfPanel({ panel, onPatch }: PdfPanelProps) {
+export function IframePanel({ panel, onPatch }: IframePanelProps) {
   const [field, setField] = useState({ value: panel.url, source: panel.url })
   const [error, setError] = useState('')
 
@@ -16,11 +16,11 @@ export function PdfPanel({ panel, onPatch }: PdfPanelProps) {
   if (field.source !== panel.url) setField({ value: panel.url, source: panel.url })
   const draftUrl = field.value
 
-  const loadPdf = (url: string) => {
+  const loadUrl = (url: string) => {
     const normalized = normalizeHttpUrl(url)
 
     if (url.trim() && !normalized) {
-      setError('Enter a valid http(s) link to a PDF.')
+      setError('Enter a valid http(s) link.')
       return
     }
 
@@ -29,19 +29,19 @@ export function PdfPanel({ panel, onPatch }: PdfPanelProps) {
   }
 
   return (
-    <div className="pdf-body">
+    <div className="iframe-body">
       <form
-        className="pdf-form"
+        className="iframe-form"
         onSubmit={(event) => {
           event.preventDefault()
-          loadPdf(draftUrl)
+          loadUrl(draftUrl)
         }}
       >
         <input
           className="field"
           value={draftUrl}
-          aria-label="PDF URL"
-          placeholder="https://example.com/document.pdf"
+          aria-label="Iframe URL"
+          placeholder="https://example.com"
           inputMode="url"
           spellCheck={false}
           onChange={(event) => setField({ ...field, value: event.target.value })}
@@ -56,13 +56,13 @@ export function PdfPanel({ panel, onPatch }: PdfPanelProps) {
       {panel.url ? (
         <>
           <iframe
-            className="pdf-frame"
+            className="iframe-frame"
             src={panel.url}
-            title={panel.title || 'PDF document'}
+            title={panel.title || 'Embedded page'}
             loading="lazy"
           />
           <p className="panel-hint">
-            Document not showing?{' '}
+            Not showing?{' '}
             <a
               href={panel.url}
               onClick={(event) => {
@@ -77,8 +77,10 @@ export function PdfPanel({ panel, onPatch }: PdfPanelProps) {
         </>
       ) : (
         <div className="panel-empty">
-          <p>Paste a link to a PDF to read it here.</p>
-          <p className="panel-hint">Uses the browser&apos;s built-in PDF viewer.</p>
+          <p>Paste a link to embed it here.</p>
+          <p className="panel-hint">
+            Uses the browser&apos;s built-in viewer for PDFs and other pages.
+          </p>
         </div>
       )}
     </div>

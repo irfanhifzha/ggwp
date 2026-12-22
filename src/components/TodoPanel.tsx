@@ -17,6 +17,9 @@ const EMPTY_DRAFT: Draft = { title: '', description: '' }
 export function TodoPanel({ panel, onPatch }: TodoPanelProps) {
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
   const [error, setError] = useState('')
+  const [editingId, setEditingId] = useState('')
+  const [editDraft, setEditDraft] = useState<Draft>(EMPTY_DRAFT)
+  const [editError, setEditError] = useState('')
 
   const saveTodos = (todos: Todo[]) => onPatch(panel.id, { todos })
 
@@ -39,6 +42,30 @@ export function TodoPanel({ panel, onPatch }: TodoPanelProps) {
     saveTodos(
       panel.todos.map((todo) => (todo.id === id ? { ...todo, done: !todo.done } : todo)),
     )
+  }
+
+  const startEdit = (todo: Todo) => {
+    setEditingId(todo.id)
+    setEditDraft({ title: todo.title, description: todo.description })
+    setEditError('')
+  }
+
+  const saveEdit = (id: string) => {
+    const title = editDraft.title.trim()
+    if (!title) {
+      setEditError('Give the task a title.')
+      return
+    }
+
+    saveTodos(
+      panel.todos.map((todo) =>
+        todo.id === id
+          ? { ...todo, title, description: editDraft.description.trim() }
+          : todo,
+      ),
+    )
+    setEditingId('')
+    setEditError('')
   }
 
   return (
@@ -76,30 +103,87 @@ export function TodoPanel({ panel, onPatch }: TodoPanelProps) {
         <p className="panel-empty">Nothing on the list yet.</p>
       ) : (
         <ul className="todo-list">
-          {panel.todos.map((todo) => (
-            <li key={todo.id} className={`todo-item${todo.done ? ' todo-item-done' : ''}`}>
-              <input
-                type="checkbox"
-                className="todo-check"
-                checked={todo.done}
-                aria-label={`Mark ${todo.title} as ${todo.done ? 'not done' : 'done'}`}
-                onChange={() => toggleTodo(todo.id)}
-              />
-              <div className="todo-text">
-                <p className="todo-title">{todo.title}</p>
-                {todo.description && <p className="todo-description">{todo.description}</p>}
-              </div>
-              <button
-                type="button"
-                className="icon-button icon-button-danger"
-                title="Delete task"
-                aria-label={`Delete ${todo.title}`}
-                onClick={() => saveTodos(panel.todos.filter((item) => item.id !== todo.id))}
-              >
-                ✕
-              </button>
-            </li>
-          ))}
+          {panel.todos.map((todo) =>
+            editingId === todo.id ? (
+              <li key={todo.id} className="todo-item">
+                <form
+                  className="todo-form todo-edit-form"
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    saveEdit(todo.id)
+                  }}
+                >
+                  <input
+                    className="field"
+                    value={editDraft.title}
+                    aria-label="Task title"
+                    placeholder="What needs doing?"
+                    autoFocus
+                    onChange={(event) =>
+                      setEditDraft({ ...editDraft, title: event.target.value })
+                    }
+                  />
+                  <input
+                    className="field"
+                    value={editDraft.description}
+                    aria-label="Task description"
+                    placeholder="Description (optional)"
+                    onChange={(event) =>
+                      setEditDraft({ ...editDraft, description: event.target.value })
+                    }
+                  />
+                  {editError && <p className="form-error">{editError}</p>}
+                  <div className="todo-form-row">
+                    <button type="submit" className="toolbar-button">
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => {
+                        setEditingId('')
+                        setEditError('')
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              </li>
+            ) : (
+              <li key={todo.id} className={`todo-item${todo.done ? ' todo-item-done' : ''}`}>
+                <input
+                  type="checkbox"
+                  className="todo-check"
+                  checked={todo.done}
+                  aria-label={`Mark ${todo.title} as ${todo.done ? 'not done' : 'done'}`}
+                  onChange={() => toggleTodo(todo.id)}
+                />
+                <div className="todo-text">
+                  <p className="todo-title">{todo.title}</p>
+                  {todo.description && <p className="todo-description">{todo.description}</p>}
+                </div>
+                <button
+                  type="button"
+                  className="icon-button"
+                  title="Edit task"
+                  aria-label={`Edit ${todo.title}`}
+                  onClick={() => startEdit(todo)}
+                >
+                  ✎
+                </button>
+                <button
+                  type="button"
+                  className="icon-button icon-button-danger"
+                  title="Delete task"
+                  aria-label={`Delete ${todo.title}`}
+                  onClick={() => saveTodos(panel.todos.filter((item) => item.id !== todo.id))}
+                >
+                  ✕
+                </button>
+              </li>
+            ),
+          )}
         </ul>
       )}
     </div>

@@ -35,8 +35,8 @@ export function Workspace({
           <button type="button" className="text-button" onClick={() => onAdd('text')}>
             Add text panel
           </button>
-          <button type="button" className="text-button" onClick={() => onAdd('pdf')}>
-            Add PDF panel
+          <button type="button" className="text-button" onClick={() => onAdd('iframe')}>
+            Add iframe panel
           </button>
           <button type="button" className="text-button" onClick={() => onAdd('bookmarks')}>
             Add bookmarks panel

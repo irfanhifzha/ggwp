@@ -24,9 +24,9 @@ export function clampSpan(value: number, max: number): number {
 
 const TITLES: Record<PanelType, string> = {
   text: 'Notes',
-  pdf: 'PDF',
+  iframe: 'Iframe',
   bookmarks: 'Bookmarks',
-  todo: 'Todo list',
+  todo: 'Todos',
 }
 
 const emptyBookmarks = (): Bookmark[] => []
@@ -37,7 +37,7 @@ export function createPanel(type: PanelType): Panel {
   switch (type) {
     case 'text':
       return { ...common, type, text: '' }
-    case 'pdf':
+    case 'iframe':
       return { ...common, type, url: '' }
     case 'bookmarks':
       return { ...common, type, bookmarks: emptyBookmarks() }
@@ -61,6 +61,7 @@ export function defaultWorkspace(): WorkspaceData {
   return {
     columns: 2,
     panels: [
+      { ...createTextPanel('', 1), rowSpan: 2 },
       createTextPanel('', 1),
       { ...createPanel('bookmarks'), colSpan: 1 },
     ],
@@ -113,8 +114,18 @@ function readTodos(value: unknown): Todo[] {
 function readPanel(value: unknown, columns: number): Panel | null {
   if (!isRecord(value)) return null
 
-  const type = value.type
-  if (type !== 'text' && type !== 'pdf' && type !== 'bookmarks' && type !== 'todo') return null
+  const rawType = value.type
+  if (
+    rawType !== 'text' &&
+    rawType !== 'iframe' &&
+    rawType !== 'pdf' &&
+    rawType !== 'bookmarks' &&
+    rawType !== 'todo'
+  ) {
+    return null
+  }
+  // Older workspaces saved this panel as "pdf"; treat it as the generic iframe panel.
+  const type: PanelType = rawType === 'pdf' ? 'iframe' : rawType
 
   const base = {
     id: readId(value.id),
@@ -126,7 +137,7 @@ function readPanel(value: unknown, columns: number): Panel | null {
   switch (type) {
     case 'text':
       return { ...base, type, text: readString(value.text) }
-    case 'pdf':
+    case 'iframe':
       return { ...base, type, url: isHttpUrl(readString(value.url)) ? readString(value.url) : '' }
     case 'bookmarks':
       return { ...base, type, bookmarks: readBookmarks(value.bookmarks) }

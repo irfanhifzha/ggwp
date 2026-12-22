@@ -22,9 +22,9 @@ const BASE_GROUPS: ShortcutGroup[] = [
     title: 'Add panel',
     items: [
       { keys: ['T'], label: '+ Text' },
-      { keys: ['P'], label: '+ PDF' },
+      { keys: ['P'], label: '+ Iframe' },
       { keys: ['B'], label: '+ Bookmarks' },
-      { keys: ['D'], label: '+ Todo' },
+      { keys: ['D'], label: '+ Todos' },
     ],
   },
   {
@@ -68,7 +68,7 @@ const BASE_GROUPS: ShortcutGroup[] = [
     title: 'Help',
     items: [
       { keys: ['?'], label: 'All shortcuts' },
-      { keys: ['Esc'], label: 'Close leader' },
+      { keys: ['Esc'], label: 'Unfocus workspace (also closes leader)' },
     ],
   },
 ]

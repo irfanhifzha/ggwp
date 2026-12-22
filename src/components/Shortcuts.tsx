@@ -185,7 +185,7 @@ export function ShortcutLeader({
 
       <p className="shortcut-leader-hint">
         {readOnly ? 'Read-only: sign in to edit. ' : ''}
-        Press <kbd>?</kbd> for the full list or <kbd>Esc</kbd> to cancel.
+        Press <kbd>?</kbd> for the full list or <kbd>Esc</kbd> to close the leader.
       </p>
     </div>
   )

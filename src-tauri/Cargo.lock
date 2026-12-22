@@ -1398,7 +1398,7 @@ dependencies = [
 
 [[package]]
 name = "greatgridworkspace"
-version = "0.1.5-local"
+version = "0.2.0-local"
 dependencies = [
  "tauri",
  "tauri-build",

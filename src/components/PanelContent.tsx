@@ -1,6 +1,6 @@
 import type { Panel, PanelPatch } from '../types'
 import { BookmarkPanel } from './BookmarkPanel'
-import { PdfPanel } from './PdfPanel'
+import { IframePanel } from './IframePanel'
 import { TextPanel } from './TextPanel'
 import { TodoPanel } from './TodoPanel'
 
@@ -13,8 +13,8 @@ export function PanelContent({ panel, onPatch }: PanelContentProps) {
   switch (panel.type) {
     case 'text':
       return <TextPanel panel={panel} onPatch={onPatch} />
-    case 'pdf':
-      return <PdfPanel panel={panel} onPatch={onPatch} />
+    case 'iframe':
+      return <IframePanel panel={panel} onPatch={onPatch} />
     case 'bookmarks':
       return <BookmarkPanel panel={panel} onPatch={onPatch} />
     case 'todo':

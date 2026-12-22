@@ -15,9 +15,53 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  release:
+    name: Release notes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version and previous tag
+        id: meta
+        shell: bash
+        run: |
+          version=$(node -p 'require("./src-tauri/tauri.conf.json").version')
+          tag="v$version"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match app version $tag in src-tauri/tauri.conf.json"
+            exit 1
+          fi
+          previous=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+
+      # This job owns the release description. GitHub generates the notes from
+      # the commits since the previous tag; the body text is added above them.
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ggwp ${{ steps.meta.outputs.tag }}
+          draft: true
+          previous_tag: ${{ steps.meta.outputs.previous }}
+          generate_release_notes: true
+          body: |
+            Desktop and Android builds.
+
+            - Windows: NSIS installer (`.exe`)
+            - macOS: universal `.dmg` (Apple Silicon + Intel)
+            - Android: universal release APK (`.apk`) — signed, all ABIs
+
+            Desktop builds are unsigned. Windows shows a SmartScreen prompt; on macOS,
+            right-click the app → Open the first time.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   build:
     name: ${{ matrix.platform }}
     runs-on: ${{ matrix.platform }}
+    needs: release
     strategy:
       fail-fast: false
       matrix:
@@ -64,16 +108,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: v__VERSION__
-          releaseName: 'ggwp v__VERSION__'
-          releaseBody: |
-            Desktop and Android builds.
-
-            - Windows: NSIS installer (`.exe`)
-            - macOS: universal `.dmg` (Apple Silicon + Intel)
-            - Android: universal release APK (`.apk`) — signed, all ABIs
-
-            Desktop builds are unsigned. Windows shows a SmartScreen prompt; on macOS,
-            right-click the app → Open the first time.
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
@@ -81,6 +115,7 @@ jobs:
   android:
     name: Android APK
     runs-on: ubuntu-latest
+    needs: release
     steps:
       - uses: actions/checkout@v4
 

@@ -24,13 +24,13 @@ import {
 } from './urlParams'
 import type { Panel, PanelPatch, PanelType, WorkspaceData } from './types'
 
-const APP_VERSION = '0.1.5-local'
+const APP_VERSION = '0.2.0-local'
 
 const ADD_BUTTONS: { type: PanelType; label: string }[] = [
   { type: 'text', label: '+ Text' },
-  { type: 'pdf', label: '+ PDF' },
+  { type: 'iframe', label: '+ Iframe' },
   { type: 'bookmarks', label: '+ Bookmarks' },
-  { type: 'todo', label: '+ Todo' },
+  { type: 'todo', label: '+ Todos' },
 ]
 
 interface FocusRequest {
@@ -68,8 +68,7 @@ function App() {
   const startedRemoteImport = useRef(false)
   const consumedUrlStartup = useRef(false)
 
-  const activePanel =
-    workspace.panels.find((panel) => panel.id === activePanelId) ?? workspace.panels[0]
+  const activePanel = workspace.panels.find((panel) => panel.id === activePanelId)
   const resolvedActivePanelId = activePanel?.id ?? ''
 
   // Inline URL settings have already been applied; persist them before dropping
@@ -223,6 +222,15 @@ function App() {
     })
   }, [])
 
+  // Esc in the leader closes it and clears the selected panel, so the grid has
+  // no highlighted panel and no focused control.
+  const closeLeader = useCallback(() => {
+    setLeaderOpen(false)
+    setActivePanelId('')
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    setShortcutStatus('Unfocused workspace.')
+  }, [])
+
   const openExport = useCallback(() => {
     setLeaderOpen(false)
     setIsExportOpen(true)
@@ -328,7 +336,7 @@ function App() {
           addPanel('text', true)
           return true
         case 'p':
-          addPanel('pdf', true)
+          addPanel('iframe', true)
           return true
         case 'b':
           addPanel('bookmarks', true)
@@ -435,7 +443,7 @@ function App() {
       if (leaderOpen) {
         if (event.key === 'Escape') {
           event.preventDefault()
-          setLeaderOpen(false)
+          closeLeader()
           return
         }
 
@@ -453,6 +461,14 @@ function App() {
       }
 
       if (modalOpen) return
+
+      // Esc works anywhere outside dialogs: it leaves text fields, clears the
+      // selected panel, and removes the focus outline.
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        closeLeader()
+        return
+      }
 
       if (
         (event.ctrlKey || event.metaKey) &&
@@ -483,6 +499,7 @@ function App() {
     isExportOpen,
     isShortcutsOpen,
     openShortcuts,
+    closeLeader,
   ])
 
   return (
@@ -606,7 +623,7 @@ function App() {
         onClose={() => setIsShortcutsOpen(false)}
       />
 
-      <ShortcutLeader isOpen={leaderOpen} onClose={() => setLeaderOpen(false)} />
+      <ShortcutLeader isOpen={leaderOpen} onClose={closeLeader} />
     </div>
   )
 }
