@@ -21,13 +21,13 @@ import {
 } from './storage'
 import type { Panel, PanelPatch, PanelType, WorkspaceData } from './types'
 
-const APP_VERSION = '0.1.5-cloud'
+const APP_VERSION = '0.2.0-cloud'
 
 const ADD_BUTTONS: { type: PanelType; label: string }[] = [
   { type: 'text', label: '+ Text' },
-  { type: 'pdf', label: '+ PDF' },
+  { type: 'iframe', label: '+ Iframe' },
   { type: 'bookmarks', label: '+ Bookmarks' },
-  { type: 'todo', label: '+ Todo' },
+  { type: 'todo', label: '+ Todos' },
 ]
 
 type CloudStatus = 'loading' | 'ready' | 'disabled'
@@ -56,8 +56,7 @@ function App() {
   // Signed-out users with cloud available get a read-only workspace; a build
   // without Firebase config stays a normal local-only app.
   const readOnly = cloudStatus === 'ready' && !cloudUser
-  const activePanel =
-    workspace.panels.find((panel) => panel.id === activePanelId) ?? workspace.panels[0]
+  const activePanel = workspace.panels.find((panel) => panel.id === activePanelId)
   const resolvedActivePanelId = activePanel?.id ?? ''
 
   useEffect(() => {
@@ -210,6 +209,15 @@ function App() {
     setIsAuthOpen(true)
   }, [])
 
+  // Esc closes the leader and clears the selected panel, so the grid has no
+  // highlighted panel and no focused control.
+  const closeLeader = useCallback(() => {
+    setLeaderOpen(false)
+    setActivePanelId('')
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    setShortcutStatus('Unfocused workspace.')
+  }, [])
+
   const openExport = useCallback(() => {
     setLeaderOpen(false)
     setIsExportOpen(true)
@@ -327,7 +335,7 @@ function App() {
           return true
         case 'p':
           if (!canEdit) return requireEdit()
-          addPanel('pdf', true)
+          addPanel('iframe', true)
           return true
         case 'b':
           if (!canEdit) return requireEdit()
@@ -458,7 +466,7 @@ function App() {
       if (leaderOpen) {
         if (event.key === 'Escape') {
           event.preventDefault()
-          setLeaderOpen(false)
+          closeLeader()
           return
         }
 
@@ -476,6 +484,14 @@ function App() {
       }
 
       if (modalOpen) return
+
+      // Esc works anywhere outside dialogs: it leaves text fields, clears the
+      // selected panel, and removes the focus outline.
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        closeLeader()
+        return
+      }
 
       if (
         (event.ctrlKey || event.metaKey) &&
@@ -507,6 +523,7 @@ function App() {
     isAuthOpen,
     isShortcutsOpen,
     openShortcuts,
+    closeLeader,
   ])
 
   return (
@@ -670,7 +687,7 @@ function App() {
         isOpen={leaderOpen}
         cloudEnabled={cloudStatus === 'ready'}
         readOnly={readOnly}
-        onClose={() => setLeaderOpen(false)}
+        onClose={closeLeader}
       />
     </div>
   )

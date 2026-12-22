@@ -46,9 +46,9 @@ export function Workspace({
             type="button"
             className="text-button"
             disabled={readOnly}
-            onClick={() => onAdd('pdf')}
+            onClick={() => onAdd('iframe')}
           >
-            Add PDF panel
+            Add iframe panel
           </button>
           <button
             type="button"

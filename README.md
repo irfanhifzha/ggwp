@@ -1,6 +1,6 @@
 # GGEZ — GreatGridEzSpace
 
-A minimalist, local-first grid workspace for reading, writing, and organizing information in one place. Notes, PDFs, and bookmarks live side by side in resizable panels, and everything is stored locally on your device — no accounts, no tracking, no backend required.
+A minimalist, local-first grid workspace for reading, writing, and organizing information in one place. Notes, embedded pages, and bookmarks live side by side in resizable panels, and everything is stored locally on your device — no accounts, no tracking, no backend required.
 
 Shipped as:
 - **Web App**: [ggwplab.pages.dev](https://ggwplab.pages.dev) (runs in any modern browser)
@@ -15,7 +15,7 @@ Shipped as:
 - **Mobile Responsive** — Full multi-column control (`+` / `−`) and panel resizing even on phones and foldables, with notch and status-bar safe-area support.
 - **Panel Types**
   - **Text** — Distraction-free plain-text note editor with automatic debounced saving.
-  - **PDF** — Displays PDF documents from URLs using the system/browser native viewer without heavy PDF.js bundle bloat.
+  - **Iframe** — Embeds an `http(s)` URL in an iframe. PDFs use the system/browser native viewer; no heavy PDF.js bundle.
   - **Bookmarks** — Save links with custom titles and notes; edit or delete inline.
 - **Layout Management** — Add, remove, resize, and reorder panels (touch/mouse drag grip `⠿` or header arrow buttons `←` / `→`).
 - **Keyboard-first** — Press **Ctrl+A** (outside a text field) to start a leader, then one key for every action: add panels, arrange/size/close, columns, import/export, clear all. Press **?** for the full cheat sheet.
@@ -32,12 +32,12 @@ Shipped as:
 
 | Action | Control / Shortcut | Description |
 | :--- | :--- | :--- |
-| **Add Panel** | **+ Text**, **+ PDF**, **+ Bookmarks** | Located in the top header action bar. |
+| **Add Panel** | **+ Text**, **+ Iframe**, **+ Bookmarks**, **+ Todos** | Located in the top header action bar. |
 | **Rename Panel** | Panel Title input | Click or tap directly on the panel title to edit. |
 | **Adjust Columns** | **Columns − / +** | Changes the grid column count (1 to 4). Panels adjust automatically. |
 | **Resize Panel** | **◄ ►** (width) / **▲ ▼** (height) | Expands or shrinks the column span and row span of the panel. |
 | **Reorder Panels** | **⠿** grip or **← →** | Drag the grip handle, or use arrow buttons in the panel header. |
-| **Read a PDF** | URL field + **Load** | Paste an `http(s)` PDF link and press Enter or Load. |
+| **Embed a page** | URL field + **Load** | Paste an `http(s)` link and press Enter or Load. |
 | **Save Bookmark** | URL + Title/Note + **Add** | Save web links directly into bookmark panels. |
 | **Delete Panel** | **✕** | Permanently removes the panel from the grid. |
 | **Export Snapshot** | **Export** | Downloads a versioned JSON snapshot (`ggez-YYYY-MM-DD.json`). |
@@ -46,11 +46,11 @@ Shipped as:
 
 ### Keyboard Shortcuts
 
-The app is designed to be fully usable without a mouse. Press **Ctrl+A** (or **Cmd+A** on macOS) while focus is outside a text field to start the leader, then press one key. Press **?** at any time to open the complete shortcut sheet. The selected panel is outlined; use **J** / **K** to move the selection before arranging, sizing, or closing it.
+The app is designed to be fully usable without a mouse. Press **Ctrl+A** (or **Cmd+A** on macOS) while focus is outside a text field to start the leader, then press one key. Press **?** at any time to open the complete shortcut sheet. The selected panel is outlined; use **J** / **K** to move the selection before arranging, sizing, or closing it. Press **Esc** to leave a text field, clear the selection, and remove the outline.
 
 | Keys after leader | Action |
 | :--- | :--- |
-| **T** / **P** / **B** / **D** | Add a text, PDF, bookmarks, or todo panel |
+| **T** / **P** / **B** / **D** | Add a text, iframe, bookmarks, or todos panel |
 | **J** / **K** | Select the next / previous panel |
 | **Enter** | Focus the selected panel's content |
 | **R** | Rename the selected panel |
@@ -64,7 +64,7 @@ The app is designed to be fully usable without a mouse. Press **Ctrl+A** (or **C
 | **C** | Clear the workspace (confirmation required) |
 | **S** | Sign in / sign out (cloud builds) |
 | **?** | Open the full shortcut sheet |
-| **Esc** | Cancel the leader |
+| **Esc** | Unfocus the workspace (also closes the leader) |
 
 Inside a text field, **Ctrl+A** keeps its normal select-all behaviour. The **Shortcuts** button in the header opens the same cheat sheet.
 
@@ -121,9 +121,9 @@ When writing code or assisting with features in this repository, follow these de
 - **Desktop/Mobile Shell**: [Tauri 2](https://v2.tauri.app/) (Rust backend shell).
 - **Platform Abstraction Layer (`src/platform/`)**:
   - Code outside `src/platform/` **must not** directly import `@tauri-apps/*` packages.
-  - All native operations (`openExternal`, `saveTextFile`, `openTextFile`, `confirmAction`, `onBeforeQuit`) go through [src/platform/index.ts](file:///Users/asdf/Downloads/newprojectweb/ggez/src/platform/index.ts).
-  - Web builds dynamically import [browser.ts](file:///Users/asdf/Downloads/newprojectweb/ggez/src/platform/browser.ts), ensuring the web client never downloads Tauri native bridge code (~0 KB overhead).
-  - Desktop and mobile runtimes dynamically load [desktop.ts](file:///Users/asdf/Downloads/newprojectweb/ggez/src/platform/desktop.ts).
+  - All native operations (`openExternal`, `saveTextFile`, `openTextFile`, `confirmAction`, `onBeforeQuit`) go through [src/platform/index.ts](src/platform/index.ts).
+  - Web builds dynamically import [browser.ts](src/platform/browser.ts), ensuring the web client never downloads Tauri native bridge code (~0 KB overhead).
+  - Desktop and mobile runtimes dynamically load [desktop.ts](src/platform/desktop.ts).
 
 ### 2. Strict Lightweight & Performance Guardrails
 - **No Heavy External Dependencies**: Do **not** add bloated dependencies (no PDF.js, no drag-and-drop libraries, no heavy UI suites, no Electron).
@@ -132,24 +132,24 @@ When writing code or assisting with features in this repository, follow these de
 - **Lazy Native Elements**: Iframes and embedded viewers must retain `loading="lazy"`.
 
 ### 3. Mobile & Responsive Design Rules
-- Keep `<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />` in [index.html](file:///Users/asdf/Downloads/newprojectweb/ggez/index.html).
+- Keep `<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />` in [index.html](index.html).
 - Always respect `env(safe-area-inset-top)` on `.app-bar` so Android/iOS cutouts do not overlap UI controls.
 - Do not reintroduce `grid-template-columns: 1fr !important` on `.workspace`; user-configured columns must remain functional across all screen widths.
 - Ensure panel headers wrap (`flex-wrap: wrap`) so action buttons never overflow on narrow 2-column mobile viewports.
 
 ### 4. Icon Generation & Assets
-- Source icon generator is in [scripts/make-icon.mjs](file:///Users/asdf/Downloads/newprojectweb/ggez/scripts/make-icon.mjs) (pure Node.js + zlib, zero npm dependencies).
+- Source icon generator is in [scripts/make-icon.mjs](scripts/make-icon.mjs) (pure Node.js + zlib, zero npm dependencies).
 - Running `npm run icon` runs `make-icon.mjs` and invokes `tauri icon src-tauri/icons/source.png`, which updates:
-  - Desktop icons in [src-tauri/icons/](file:///Users/asdf/Downloads/newprojectweb/ggez/src-tauri/icons/)
-  - Android mipmaps in [src-tauri/gen/android/app/src/main/res/](file:///Users/asdf/Downloads/newprojectweb/ggez/src-tauri/gen/android/app/src/main/res/)
-- CI workflow in [.github/workflows/release.yml](file:///Users/asdf/Downloads/newprojectweb/ggez/.github/workflows/release.yml) automatically runs `npm run icon` during APK builds.
+  - Desktop icons in [src-tauri/icons/](src-tauri/icons/)
+  - Android mipmaps in [src-tauri/gen/android/app/src/main/res/](src-tauri/gen/android/app/src/main/res/)
+- CI workflow in [.github/workflows/release.yml](.github/workflows/release.yml) automatically runs `npm run icon` during APK builds.
 
 ### 5. Versioning
 - The version string must remain synchronized across:
-  - [src-tauri/tauri.conf.json](file:///Users/asdf/Downloads/newprojectweb/ggez/src-tauri/tauri.conf.json) (`version`)
-  - [src-tauri/Cargo.toml](file:///Users/asdf/Downloads/newprojectweb/ggez/src-tauri/Cargo.toml) (`version`)
-  - [package.json](file:///Users/asdf/Downloads/newprojectweb/ggez/package.json) (`version`)
-- Branch builds are labelled in the header: `main` ships `0.1.5-local`, `cloudstorage` ships `0.1.5-cloud`. Keep the three version fields and `APP_VERSION` in [src/App.tsx](file:///Users/asdf/Downloads/newprojectweb/ggez/src/App.tsx) in sync.
+  - [src-tauri/tauri.conf.json](src-tauri/tauri.conf.json) (`version`)
+  - [src-tauri/Cargo.toml](src-tauri/Cargo.toml) (`version`)
+  - [package.json](package.json) (`version`)
+- Branch builds are labelled in the header: `main` ships `0.2.0-local`, `cloudstorage` ships `0.2.0-cloud`. Keep the three version fields and `APP_VERSION` in [src/App.tsx](src/App.tsx) in sync.
 
 ---
 

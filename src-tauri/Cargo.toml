@@ -1,6 +1,6 @@
 [package]
 name = "greatgridezspace"
-version = "0.1.5-cloud"
+version = "0.2.0-cloud"
 description = "A minimalist, local-first grid workspace for notes, PDFs and bookmarks"
 authors = ["ggwplab"]
 license = "GPL-3.0-only"

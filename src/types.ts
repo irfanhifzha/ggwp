@@ -1,4 +1,4 @@
-export type PanelType = 'text' | 'pdf' | 'bookmarks' | 'todo'
+export type PanelType = 'text' | 'iframe' | 'bookmarks' | 'todo'
 
 export interface Bookmark {
   id: string
@@ -21,8 +21,8 @@ export interface TextPanel extends PanelCommon {
   text: string
 }
 
-export interface PdfPanel extends PanelCommon {
-  type: 'pdf'
+export interface IframePanel extends PanelCommon {
+  type: 'iframe'
   url: string
 }
 
@@ -43,7 +43,7 @@ export interface TodoPanel extends PanelCommon {
   todos: Todo[]
 }
 
-export type Panel = TextPanel | PdfPanel | BookmarksPanel | TodoPanel
+export type Panel = TextPanel | IframePanel | BookmarksPanel | TodoPanel
 
 export type PanelPatch = Partial<Panel>
 
