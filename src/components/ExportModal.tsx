@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   cloudErrorMessage,
+  deleteCloudVersion,
   listCloudVersions,
   saveCloudVersion,
+  type CloudMark,
   type CloudVersion,
 } from '../cloud'
-import { saveTextFile } from '../platform'
+import { confirmAction, saveTextFile } from '../platform'
 import { exportFileName, serializeWorkspace } from '../storage'
 import type { WorkspaceData } from '../types'
 
@@ -14,6 +16,10 @@ interface ExportModalProps {
   workspace: WorkspaceData
   cloudEnabled: boolean
   cloudUser: string | null
+  cloudMark: CloudMark | null
+  cloudDirty: boolean
+  onCloudSaved?: (id: string) => void
+  onCloudDeleted?: (id: string) => void
   onClose: () => void
   onNotice?: (message: string) => void
 }
@@ -36,12 +42,17 @@ export function ExportModal({
   workspace,
   cloudEnabled,
   cloudUser,
+  cloudMark,
+  cloudDirty,
+  onCloudSaved,
+  onCloudDeleted,
   onClose,
   onNotice,
 }: ExportModalProps) {
   const [activeTab, setActiveTab] = useState<Tab>('file')
   const [copied, setCopied] = useState(false)
   const [savingId, setSavingId] = useState('')
+  const [deletingId, setDeletingId] = useState('')
   const [cloudError, setCloudError] = useState('')
   const [cloudSaved, setCloudSaved] = useState('')
   const [saveName, setSaveName] = useState('')
@@ -110,6 +121,7 @@ export function ExportModal({
     try {
       const saved = await saveCloudVersion(workspace, name)
       setCloudSaved(saved.id)
+      onCloudSaved?.(saved.id)
       onNotice?.(`Saved to ${saved.id}.`)
       setCloudVersions(await listCloudVersions())
     } catch (error) {
@@ -119,8 +131,42 @@ export function ExportModal({
     }
   }
 
+  const handleCloudDelete = async (id: string) => {
+    const confirmed = await confirmAction(`Delete cloud version "${id}"? This cannot be undone.`)
+    if (!confirmed) return
+
+    setDeletingId(id)
+    setCloudError('')
+    setCloudSaved('')
+
+    try {
+      await deleteCloudVersion(id)
+      setCloudVersions((current) => current.filter((version) => version.id !== id))
+      onCloudDeleted?.(id)
+      onNotice?.(`Deleted ${id}.`)
+    } catch (error) {
+      setCloudError(cloudErrorMessage(error))
+    } finally {
+      setDeletingId('')
+    }
+  }
+
   const trimmedSaveName = saveName.trim()
   const willOverwrite = cloudVersions.some((version) => version.id === trimmedSaveName)
+  const overwritingLoaded =
+    willOverwrite && cloudMark?.id === trimmedSaveName && cloudMark?.action === 'loaded'
+  const saveHint = willOverwrite
+    ? overwritingLoaded
+      ? cloudDirty
+        ? 'You changed this workspace since loading this version. Overwriting will replace it.'
+        : 'This is the loaded version and nothing has changed.'
+      : 'An existing document will be overwritten.'
+    : 'A new document will be created.'
+  const saveHintClass = overwritingLoaded
+    ? cloudDirty
+      ? ' cloud-hint-changed'
+      : ' cloud-hint-clean'
+    : ''
 
   const handleDownload = async () => {
     try {
@@ -238,11 +284,7 @@ export function ExportModal({
                   setCloudSaved('')
                 }}
               />
-              <p className="panel-hint">
-                {willOverwrite
-                  ? 'An existing document will be overwritten.'
-                  : 'A new document will be created.'}
-              </p>
+              <p className={`panel-hint${saveHintClass}`}>{saveHint}</p>
 
               <div className="export-meta">
                 <span className="export-meta-item">{workspace.panels.length} panel(s)</span>
@@ -257,25 +299,57 @@ export function ExportModal({
                 <div className="cloud-versions-pane">
                   <p className="panel-hint">Or overwrite an existing document:</p>
                   <ul className="cloud-versions">
-                    {cloudVersions.map((version) => (
-                      <li key={version.id} className="cloud-version">
-                        <div className="cloud-version-info">
-                          <p className="cloud-version-name">{version.id}</p>
-                          <p className="cloud-version-meta">
-                            {formatSavedAt(version.savedAt)} · {version.panelCount} panel(s)
-                            {version.savedBy ? ` · ${version.savedBy}` : ''}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          className="text-button"
-                          disabled={!cloudUser || Boolean(savingId)}
-                          onClick={() => void handleCloudSave(version.id)}
+                    {cloudVersions.map((version) => {
+                      const marked = cloudMark?.id === version.id
+                      const loaded = marked && cloudMark?.action === 'loaded'
+                      const changed = loaded && cloudDirty
+                      return (
+                        <li
+                          key={version.id}
+                          className={`cloud-version${marked ? ' cloud-version-marked' : ''}`}
                         >
-                          {savingId === version.id ? 'Saving…' : 'Overwrite'}
-                        </button>
-                      </li>
-                    ))}
+                          <div className="cloud-version-info">
+                            <p className="cloud-version-name">
+                              {version.id}
+                              {marked && (
+                                <span
+                                  className={`cloud-cue${changed ? ' cloud-cue-changed' : ''}`}
+                                >
+                                  {loaded
+                                    ? cloudDirty
+                                      ? 'Loaded · changed'
+                                      : 'Loaded · unchanged'
+                                    : 'Last saved'}
+                                </span>
+                              )}
+                            </p>
+                            <p className="cloud-version-meta">
+                              {formatSavedAt(version.savedAt)} · {version.panelCount} panel(s)
+                              {version.savedBy ? ` · ${version.savedBy}` : ''}
+                            </p>
+                          </div>
+                          <div className="cloud-version-actions">
+                            <button
+                              type="button"
+                              className="text-button"
+                              disabled={!cloudUser || Boolean(savingId || deletingId)}
+                              onClick={() => void handleCloudSave(version.id)}
+                            >
+                              {savingId === version.id ? 'Saving…' : 'Overwrite'}
+                            </button>
+                            <button
+                              type="button"
+                              className="text-button text-button-danger"
+                              title={cloudUser ? undefined : 'Sign in to delete'}
+                              disabled={!cloudUser || Boolean(savingId || deletingId)}
+                              onClick={() => void handleCloudDelete(version.id)}
+                            >
+                              {deletingId === version.id ? 'Deleting…' : 'Delete'}
+                            </button>
+                          </div>
+                        </li>
+                      )
+                    })}
                   </ul>
                 </div>
               )}

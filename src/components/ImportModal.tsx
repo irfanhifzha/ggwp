@@ -1,19 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   cloudErrorMessage,
+  deleteCloudVersion,
   listCloudVersions,
   loadCloudVersion,
+  type CloudMark,
   type CloudVersion,
 } from '../cloud'
-import { openTextFile } from '../platform'
+import { confirmAction, openTextFile } from '../platform'
 import { parseWorkspaceText } from '../storage'
 import type { WorkspaceData } from '../types'
 
 interface ImportModalProps {
   isOpen: boolean
   cloudEnabled: boolean
+  cloudUser: string | null
+  cloudMark: CloudMark | null
+  cloudDirty: boolean
+  onCloudDeleted?: (id: string) => void
   onClose: () => void
-  onImport: (workspace: WorkspaceData) => void
+  onImport: (workspace: WorkspaceData, cloudId?: string) => void
 }
 
 type Tab = 'file' | 'paste' | 'cloud'
@@ -24,7 +30,16 @@ function formatSavedAt(value: string): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
 }
 
-export function ImportModal({ isOpen, cloudEnabled, onClose, onImport }: ImportModalProps) {
+export function ImportModal({
+  isOpen,
+  cloudEnabled,
+  cloudUser,
+  cloudMark,
+  cloudDirty,
+  onCloudDeleted,
+  onClose,
+  onImport,
+}: ImportModalProps) {
   const [activeTab, setActiveTab] = useState<Tab>('file')
   const [pasteText, setPasteText] = useState('')
   const [error, setError] = useState('')
@@ -32,6 +47,7 @@ export function ImportModal({ isOpen, cloudEnabled, onClose, onImport }: ImportM
   const [versions, setVersions] = useState<CloudVersion[] | null>(null)
   const [loadingVersions, setLoadingVersions] = useState(false)
   const [loadingVersionId, setLoadingVersionId] = useState('')
+  const [deletingId, setDeletingId] = useState('')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   const closeModal = useCallback(() => {
@@ -148,12 +164,30 @@ export function ImportModal({ isOpen, cloudEnabled, onClose, onImport }: ImportM
         setError('That version could not be read.')
         return
       }
-      onImport(loaded)
+      onImport(loaded, id)
       closeModal()
     } catch (caught) {
       setError(cloudErrorMessage(caught))
     } finally {
       setLoadingVersionId('')
+    }
+  }
+
+  const handleDeleteVersion = async (id: string) => {
+    const confirmed = await confirmAction(`Delete cloud version "${id}"? This cannot be undone.`)
+    if (!confirmed) return
+
+    setDeletingId(id)
+    setError('')
+
+    try {
+      await deleteCloudVersion(id)
+      setVersions((current) => current?.filter((version) => version.id !== id) ?? current)
+      onCloudDeleted?.(id)
+    } catch (caught) {
+      setError(cloudErrorMessage(caught))
+    } finally {
+      setDeletingId('')
     }
   }
 
@@ -257,25 +291,57 @@ export function ImportModal({ isOpen, cloudEnabled, onClose, onImport }: ImportM
                 <p className="panel-hint">Loading versions…</p>
               ) : versions && versions.length > 0 ? (
                 <ul className="cloud-versions">
-                  {versions.map((version) => (
-                    <li key={version.id} className="cloud-version">
-                      <div className="cloud-version-info">
-                        <p className="cloud-version-name">{version.id}</p>
-                        <p className="cloud-version-meta">
-                          {formatSavedAt(version.savedAt)} · {version.panelCount} panel(s)
-                          {version.savedBy ? ` · ${version.savedBy}` : ''}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        className="text-button"
-                        disabled={Boolean(loadingVersionId)}
-                        onClick={() => void handleLoadVersion(version.id)}
+                  {versions.map((version) => {
+                    const marked = cloudMark?.id === version.id
+                    const loaded = marked && cloudMark?.action === 'loaded'
+                    const changed = loaded && cloudDirty
+                    return (
+                      <li
+                        key={version.id}
+                        className={`cloud-version${marked ? ' cloud-version-marked' : ''}`}
                       >
-                        {loadingVersionId === version.id ? 'Loading…' : 'Load'}
-                      </button>
-                    </li>
-                  ))}
+                        <div className="cloud-version-info">
+                          <p className="cloud-version-name">
+                            {version.id}
+                            {marked && (
+                              <span
+                                className={`cloud-cue${changed ? ' cloud-cue-changed' : ''}`}
+                              >
+                                {loaded
+                                  ? cloudDirty
+                                    ? 'Loaded · changed'
+                                    : 'Loaded · unchanged'
+                                  : 'Last saved'}
+                              </span>
+                            )}
+                          </p>
+                          <p className="cloud-version-meta">
+                            {formatSavedAt(version.savedAt)} · {version.panelCount} panel(s)
+                            {version.savedBy ? ` · ${version.savedBy}` : ''}
+                          </p>
+                        </div>
+                        <div className="cloud-version-actions">
+                          <button
+                            type="button"
+                            className="text-button"
+                            disabled={Boolean(loadingVersionId || deletingId)}
+                            onClick={() => void handleLoadVersion(version.id)}
+                          >
+                            {loadingVersionId === version.id ? 'Loading…' : 'Load'}
+                          </button>
+                          <button
+                            type="button"
+                            className="text-button text-button-danger"
+                            title={cloudUser ? undefined : 'Sign in to delete'}
+                            disabled={!cloudUser || Boolean(loadingVersionId || deletingId)}
+                            onClick={() => void handleDeleteVersion(version.id)}
+                          >
+                            {deletingId === version.id ? 'Deleting…' : 'Delete'}
+                          </button>
+                        </div>
+                      </li>
+                    )
+                  })}
                 </ul>
               ) : (
                 <p className="panel-empty">No cloud versions saved yet.</p>

@@ -17,6 +17,14 @@ export interface CloudVersion {
   panelCount: number
 }
 
+export type CloudMarkAction = 'loaded' | 'saved'
+
+/** Last cloud version the user loaded or saved, used for UI cues. */
+export interface CloudMark {
+  id: string
+  action: CloudMarkAction
+}
+
 export async function saveCloudVersion(
   workspace: WorkspaceData,
   id: string,
@@ -81,6 +89,14 @@ export async function listCloudVersions(): Promise<CloudVersion[]> {
       }
     })
     .sort((a, b) => b.savedAt.localeCompare(a.savedAt))
+}
+
+export async function deleteCloudVersion(id: string): Promise<void> {
+  const services = await initializeFirebase()
+  if (!services) throw new Error('Cloud storage is not configured.')
+
+  const { deleteDoc, doc } = await import('firebase/firestore')
+  await deleteDoc(doc(services.db, WORKSPACE_COLLECTION, id))
 }
 
 export async function loadCloudVersion(id: string): Promise<WorkspaceData | null> {

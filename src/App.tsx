@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import './App.css'
-import { cloudErrorMessage, signOutCloud, watchCloudUser } from './cloud'
+import { cloudErrorMessage, signOutCloud, watchCloudUser, type CloudMark } from './cloud'
 import { AuthModal } from './components/AuthModal'
 import { ExportModal } from './components/ExportModal'
 import { ImportModal } from './components/ImportModal'
@@ -18,6 +18,7 @@ import {
   createPanel,
   loadWorkspace,
   saveWorkspace,
+  serializeWorkspace,
 } from './storage'
 import type { Panel, PanelPatch, PanelType, WorkspaceData } from './types'
 
@@ -41,6 +42,7 @@ function App() {
   const [workspace, setWorkspace] = useState<WorkspaceData>(loadWorkspace)
   const [cloudUser, setCloudUser] = useState<string | null>(null)
   const [cloudStatus, setCloudStatus] = useState<CloudStatus>('loading')
+  const [cloudMark, setCloudMark] = useState<(CloudMark & { snapshot: string }) | null>(null)
   const [notice, setNotice] = useState('')
   const [isImportOpen, setIsImportOpen] = useState(false)
   const [isExportOpen, setIsExportOpen] = useState(false)
@@ -58,6 +60,8 @@ function App() {
   const readOnly = cloudStatus === 'ready' && !cloudUser
   const activePanel = workspace.panels.find((panel) => panel.id === activePanelId)
   const resolvedActivePanelId = activePanel?.id ?? ''
+  // True when the workspace changed after the last cloud load/save.
+  const cloudDirty = Boolean(cloudMark && cloudMark.snapshot !== serializeWorkspace(workspace))
 
   useEffect(() => {
     workspaceRef.current = workspace
@@ -235,6 +239,10 @@ function App() {
 
   const handleSignOut = useCallback(() => {
     void signOutCloud().catch((error: unknown) => setNotice(cloudErrorMessage(error)))
+  }, [])
+
+  const handleCloudDeleted = useCallback((id: string) => {
+    setCloudMark((current) => (current?.id === id ? null : current))
   }, [])
 
   const clearAll = useCallback(async () => {
@@ -615,8 +623,8 @@ function App() {
               {cloudStatus === 'loading'
                 ? 'Cloud…'
                 : cloudUser
-                  ? `Cloud · ${cloudUser}`
-                  : 'Read-only · sign in to edit'}
+                  ? `${cloudUser}`
+                  : 'Read-only'}
             </span>
             {cloudUser ? (
               <button type="button" className="text-button" onClick={handleSignOut}>
@@ -662,6 +670,12 @@ function App() {
         workspace={workspace}
         cloudEnabled={cloudStatus === 'ready'}
         cloudUser={cloudUser}
+        cloudMark={cloudMark}
+        cloudDirty={cloudDirty}
+        onCloudSaved={(id) =>
+          setCloudMark({ id, action: 'saved', snapshot: serializeWorkspace(workspace) })
+        }
+        onCloudDeleted={handleCloudDeleted}
         onClose={() => setIsExportOpen(false)}
         onNotice={(msg) => setNotice(msg)}
       />
@@ -669,9 +683,20 @@ function App() {
       <ImportModal
         isOpen={isImportOpen}
         cloudEnabled={cloudStatus === 'ready'}
+        cloudUser={cloudUser}
+        cloudMark={cloudMark}
+        cloudDirty={cloudDirty}
+        onCloudDeleted={handleCloudDeleted}
         onClose={() => setIsImportOpen(false)}
-        onImport={(imported) => {
+        onImport={(imported, cloudId) => {
           setWorkspace(imported)
+          if (cloudId) {
+            setCloudMark({
+              id: cloudId,
+              action: 'loaded',
+              snapshot: serializeWorkspace(imported),
+            })
+          }
           setNotice(`Loaded ${imported.panels.length} panel(s).`)
         }}
       />

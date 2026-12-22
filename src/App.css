@@ -759,9 +759,50 @@
   border-top: 1px solid var(--border);
 }
 
+.cloud-version-marked {
+  margin: 0 -8px;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+}
+
+.cloud-cue {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.cloud-cue-changed {
+  border-color: var(--danger);
+  background: transparent;
+  color: var(--danger);
+}
+
+.cloud-hint-clean {
+  color: var(--accent);
+}
+
+.cloud-hint-changed {
+  color: var(--danger);
+}
+
 .cloud-version-info {
   flex: 1;
   min-width: 0;
+}
+
+.cloud-version-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
 }
 
 .cloud-version-name {
